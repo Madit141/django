@@ -1,6 +1,7 @@
 <script setup>
-import { ref, onBeforeMount } from 'vue';
+import { ref, onBeforeMount, watch } from 'vue';
 import axios from 'axios';
+import _ from 'lodash';
 
 const customers = ref([]);
 const customerToAdd = ref({});
@@ -11,16 +12,41 @@ const customerEditPictureRef = ref();
 const customerEditImageUrl = ref();
 const modalImageUrl = ref('');
 const stats = ref({});
+const filters = ref({
+  first_name: '',
+  last_name: '',
+  phone: '',
+});
+
+function getFilterParams() {
+  const params = {};
+  for (const [key, val] of Object.entries(filters.value)) {
+    if (val !== '' && val !== null && val !== undefined) {
+      params[key] = val;
+    }
+  }
+  return params;
+}
 
 async function fetchStats() {
-  const r = await axios.get("/api/customers/stats/");
+  const r = await axios.get("/api/customers/stats/", { params: getFilterParams() });
   stats.value = r.data;
 }
 
 async function fetchCustomers() {
-  const r = await axios.get("/api/customers/");
+  const r = await axios.get("/api/customers/", { params: getFilterParams() });
   customers.value = r.data;
   await fetchStats();
+}
+
+const debouncedFetchCustomers = _.debounce(fetchCustomers, 300);
+
+watch(filters, () => {
+  debouncedFetchCustomers();
+}, { deep: true });
+
+function resetFilters() {
+  filters.value = { first_name: '', last_name: '', phone: '' };
 }
 
 function customerAddPictureChange() {
@@ -141,6 +167,32 @@ onBeforeMount(async () => {
           </div>
         </div>
       </form>
+
+      <div class="row g-2 my-2 align-items-center">
+        <div class="col">
+          <div class="form-floating">
+            <input type="text" class="form-control" v-model="filters.first_name" />
+            <label>Фильтр по имени</label>
+          </div>
+        </div>
+        <div class="col">
+          <div class="form-floating">
+            <input type="text" class="form-control" v-model="filters.last_name" />
+            <label>Фильтр по фамилии</label>
+          </div>
+        </div>
+        <div class="col">
+          <div class="form-floating">
+            <input type="text" class="form-control" v-model="filters.phone" />
+            <label>Фильтр по телефону</label>
+          </div>
+        </div>
+        <div class="col-auto">
+          <button type="button" class="btn btn-outline-secondary" @click="resetFilters">
+            Сбросить
+          </button>
+        </div>
+      </div>
       <div class="alert alert-light border my-2 d-flex gap-4">
         <div><strong>Всего покупателей:</strong> {{ stats.count ?? 0 }}</div>
         <div><strong>Средний ID:</strong> {{ stats.avg ? stats.avg.toFixed(2) : 0 }}</div>

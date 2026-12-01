@@ -1,21 +1,43 @@
 <script setup>
-import { ref, onBeforeMount } from 'vue';
+import { ref, onBeforeMount, watch } from 'vue';
 import axios from 'axios';
+import _ from 'lodash';
 
 const productTypes = ref([]);
 const typeToAdd = ref({});
 const typeToEdit = ref({});
 const stats = ref({});
+const filters = ref({
+  name: '',
+});
+
+function getFilterParams() {
+  const params = {};
+  if (filters.value.name) {
+    params.name = filters.value.name;
+  }
+  return params;
+}
 
 async function fetchStats() {
-  const r = await axios.get("/api/product-types/stats/");
+  const r = await axios.get("/api/product-types/stats/", { params: getFilterParams() });
   stats.value = r.data;
 }
 
 async function fetchProductTypes() {
-  const r = await axios.get("/api/product-types/");
+  const r = await axios.get("/api/product-types/", { params: getFilterParams() });
   productTypes.value = r.data;
   await fetchStats();
+}
+
+const debouncedFetchProductTypes = _.debounce(fetchProductTypes, 300);
+
+watch(filters, () => {
+  debouncedFetchProductTypes();
+}, { deep: true });
+
+function resetFilters() {
+  filters.value = { name: '' };
 }
 
 async function onTypeAdd() {
@@ -67,6 +89,20 @@ onBeforeMount(async () => {
           </div>
         </div>
       </form>
+
+      <div class="row g-2 my-2 align-items-center">
+        <div class="col">
+          <div class="form-floating">
+            <input type="text" class="form-control" v-model="filters.name" />
+            <label>Фильтр по названию</label>
+          </div>
+        </div>
+        <div class="col-auto">
+          <button type="button" class="btn btn-outline-secondary" @click="resetFilters">
+            Сбросить
+          </button>
+        </div>
+      </div>
       <div class="alert alert-light border my-2 d-flex gap-4">
         <div><strong>Всего типов:</strong> {{ stats.count ?? 0 }}</div>
         <div><strong>Средний ID:</strong> {{ stats.avg ? stats.avg.toFixed(2) : 0 }}</div>

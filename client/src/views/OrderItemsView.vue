@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, onBeforeMount } from 'vue';
+import { computed, ref, onBeforeMount, watch } from 'vue';
 import axios from 'axios';
 import _ from 'lodash';
 
@@ -9,6 +9,11 @@ const products = ref([]);
 const itemToAdd = ref({});
 const itemToEdit = ref({});
 const stats = ref({});
+const filters = ref({
+  order: '',
+  product: '',
+  count: '',
+});
 
 const ordersById = computed(() => {
   return _.keyBy(orders.value, x => x.id);
@@ -18,15 +23,35 @@ const productsById = computed(() => {
   return _.keyBy(products.value, x => x.id);
 });
 
+function getFilterParams() {
+  const params = {};
+  for (const [key, val] of Object.entries(filters.value)) {
+    if (val !== '' && val !== null && val !== undefined) {
+      params[key] = val;
+    }
+  }
+  return params;
+}
+
 async function fetchStats() {
-  const r = await axios.get("/api/order-items/stats/");
+  const r = await axios.get("/api/order-items/stats/", { params: getFilterParams() });
   stats.value = r.data;
 }
 
 async function fetchOrderItems() {
-  const r = await axios.get("/api/order-items/");
+  const r = await axios.get("/api/order-items/", { params: getFilterParams() });
   orderItems.value = r.data;
   await fetchStats();
+}
+
+const debouncedFetchOrderItems = _.debounce(fetchOrderItems, 300);
+
+watch(filters, () => {
+  debouncedFetchOrderItems();
+}, { deep: true });
+
+function resetFilters() {
+  filters.value = { order: '', product: '', count: '' };
 }
 
 async function fetchOrders() {
@@ -105,6 +130,42 @@ onBeforeMount(async () => {
           </div>
         </div>
       </form>
+
+      <div class="row g-2 my-2 align-items-center">
+        <div class="col">
+          <div class="form-floating">
+            <select class="form-select" v-model="filters.order">
+              <option value="">Все заказы</option>
+              <option :value="o.id" v-for="o in orders" :key="o.id">
+                Заказ #{{ o.id }} ({{ o.address }})
+              </option>
+            </select>
+            <label>Фильтр по заказу</label>
+          </div>
+        </div>
+        <div class="col">
+          <div class="form-floating">
+            <select class="form-select" v-model="filters.product">
+              <option value="">Все товары</option>
+              <option :value="p.id" v-for="p in products" :key="p.id">
+                {{ p.name }}
+              </option>
+            </select>
+            <label>Фильтр по товару</label>
+          </div>
+        </div>
+        <div class="col-auto">
+          <div class="form-floating">
+            <input type="number" class="form-control" v-model="filters.count" />
+            <label>Кол-во</label>
+          </div>
+        </div>
+        <div class="col-auto">
+          <button type="button" class="btn btn-outline-secondary" @click="resetFilters">
+            Сбросить
+          </button>
+        </div>
+      </div>
       <div class="alert alert-light border my-2 d-flex gap-4">
         <div><strong>Всего позиций:</strong> {{ stats.count ?? 0 }}</div>
         <div><strong>Среднее кол-во:</strong> {{ stats.avg ? stats.avg.toFixed(2) : 0 }}</div>

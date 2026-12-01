@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, onBeforeMount } from 'vue';
+import { computed, ref, onBeforeMount, watch } from 'vue';
 import axios from 'axios';
 import _ from 'lodash';
 
@@ -8,20 +8,44 @@ const customers = ref([]);
 const orderToAdd = ref({});
 const orderToEdit = ref({});
 const stats = ref({});
+const filters = ref({
+  address: '',
+  customer: '',
+});
 
 const customersById = computed(() => {
   return _.keyBy(customers.value, x => x.id);
 });
 
+function getFilterParams() {
+  const params = {};
+  for (const [key, val] of Object.entries(filters.value)) {
+    if (val !== '' && val !== null && val !== undefined) {
+      params[key] = val;
+    }
+  }
+  return params;
+}
+
 async function fetchStats() {
-  const r = await axios.get("/api/orders/stats/");
+  const r = await axios.get("/api/orders/stats/", { params: getFilterParams() });
   stats.value = r.data;
 }
 
 async function fetchOrders() {
-  const r = await axios.get("/api/orders/");
+  const r = await axios.get("/api/orders/", { params: getFilterParams() });
   orders.value = r.data;
   await fetchStats();
+}
+
+const debouncedFetchOrders = _.debounce(fetchOrders, 300);
+
+watch(filters, () => {
+  debouncedFetchOrders();
+}, { deep: true });
+
+function resetFilters() {
+  filters.value = { address: '', customer: '' };
 }
 
 async function fetchCustomers() {
@@ -84,6 +108,31 @@ onBeforeMount(async () => {
           </div>
         </div>
       </form>
+
+      <div class="row g-2 my-2 align-items-center">
+        <div class="col">
+          <div class="form-floating">
+            <input type="text" class="form-control" v-model="filters.address" />
+            <label>Фильтр по адресу</label>
+          </div>
+        </div>
+        <div class="col-auto">
+          <div class="form-floating">
+            <select class="form-select" v-model="filters.customer">
+              <option value="">Все покупатели</option>
+              <option :value="c.id" v-for="c in customers" :key="c.id">
+                {{ c.first_name }} {{ c.last_name }}
+              </option>
+            </select>
+            <label>Покупатель</label>
+          </div>
+        </div>
+        <div class="col-auto">
+          <button type="button" class="btn btn-outline-secondary" @click="resetFilters">
+            Сбросить
+          </button>
+        </div>
+      </div>
       <div class="alert alert-light border my-2 d-flex gap-4">
         <div><strong>Всего заказов:</strong> {{ stats.count ?? 0 }}</div>
         <div><strong>Средний ID:</strong> {{ stats.avg ? stats.avg.toFixed(2) : 0 }}</div>

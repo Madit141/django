@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, onBeforeMount } from 'vue';
+import { computed, ref, onBeforeMount, watch } from 'vue';
 import axios from 'axios';
 import _ from 'lodash';
 
@@ -15,30 +15,47 @@ const modalImageUrl = ref('');
 const activeProductForAlbum = ref(null);
 const albumFileRef = ref();
 const users = ref([]);
-const selectedUser = ref('');
 const stats = ref({});
+const filters = ref({
+  name: '',
+  quantity: '',
+  category: '',
+  user: '',
+});
 
 const productTypesById = computed(() => {
   return _.keyBy(productTypes.value, x => x.id);
 });
 
-async function fetchStats() {
+function getFilterParams() {
   const params = {};
-  if (selectedUser.value) {
-    params.user = selectedUser.value;
+  for (const [key, val] of Object.entries(filters.value)) {
+    if (val !== '' && val !== null && val !== undefined) {
+      params[key] = val;
+    }
   }
-  const r = await axios.get("/api/products/stats/", { params });
+  return params;
+}
+
+async function fetchStats() {
+  const r = await axios.get("/api/products/stats/", { params: getFilterParams() });
   stats.value = r.data;
 }
 
 async function fetchProducts() {
-  const params = {};
-  if (selectedUser.value) {
-    params.user = selectedUser.value;
-  }
-  const r = await axios.get("/api/products/", { params });
+  const r = await axios.get("/api/products/", { params: getFilterParams() });
   products.value = r.data;
   await fetchStats();
+}
+
+const debouncedFetchProducts = _.debounce(fetchProducts, 300);
+
+watch(filters, () => {
+  debouncedFetchProducts();
+}, { deep: true });
+
+function resetFilters() {
+  filters.value = { name: '', quantity: '', category: '', user: '' };
 }
 
 async function fetchProductTypes() {
@@ -215,10 +232,33 @@ onBeforeMount(async () => {
         </div>
       </form>
 
-      <div class="row my-2" v-if="users.length > 0">
+      <div class="row g-2 my-2 align-items-center">
+        <div class="col">
+          <div class="form-floating">
+            <input type="text" class="form-control" v-model="filters.name" />
+            <label>Фильтр по названию</label>
+          </div>
+        </div>
         <div class="col-auto">
           <div class="form-floating">
-            <select class="form-select" v-model="selectedUser" @change="fetchProducts">
+            <input type="number" class="form-control" v-model="filters.quantity" />
+            <label>Кол-во</label>
+          </div>
+        </div>
+        <div class="col-auto">
+          <div class="form-floating">
+            <select class="form-select" v-model="filters.category">
+              <option value="">Все категории</option>
+              <option :value="t.id" v-for="t in productTypes" :key="t.id">
+                {{ t.name }}
+              </option>
+            </select>
+            <label>Категория</label>
+          </div>
+        </div>
+        <div class="col-auto" v-if="users.length > 0">
+          <div class="form-floating">
+            <select class="form-select" v-model="filters.user">
               <option value="">Все пользователи</option>
               <option :value="u.id" v-for="u in users" :key="u.id">
                 {{ u.username }}
@@ -226,6 +266,11 @@ onBeforeMount(async () => {
             </select>
             <label>Пользователь</label>
           </div>
+        </div>
+        <div class="col-auto">
+          <button type="button" class="btn btn-outline-secondary" @click="resetFilters">
+            Сбросить
+          </button>
         </div>
       </div>
       <div class="alert alert-light border my-2 d-flex gap-4">
