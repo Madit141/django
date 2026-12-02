@@ -7,6 +7,8 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.contrib.auth import authenticate, login as django_login, logout as django_logout
 from rest_framework.permissions import IsAuthenticated, BasePermission, SAFE_METHODS
+from django.http import HttpResponse
+from openpyxl import Workbook
 
 from marketplace.models import Product, ProductType, Customer, Order, OrderItem, ProductImage
 from marketplace.serializers import (
@@ -82,6 +84,31 @@ class ProductsViewset(
         )
         serializer = self.StatsSerializer(instance=stats)
         return Response(serializer.data)
+
+    @action(detail=False, methods=["GET"], url_path="export")
+    def export_excel(self, request, *args, **kwargs):
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Товары"
+
+        ws.append(["ID", "Название", "Количество", "Категория", "Пользователь"])
+
+        products = self.get_queryset().select_related("category", "user")
+        for p in products:
+            ws.append([
+                p.id,
+                p.name,
+                p.quantity,
+                p.category.name if p.category else "",
+                p.user.username if p.user else "",
+            ])
+
+        response = HttpResponse(
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+        response["Content-Disposition"] = 'attachment; filename="products.xlsx"'
+        wb.save(response)
+        return response
 
 
 class ProductTypesViewset(

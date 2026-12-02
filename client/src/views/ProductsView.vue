@@ -62,6 +62,22 @@ function resetFilters() {
   filters.value = { name: '', quantity: '', category: '', user: '' };
 }
 
+async function exportToExcel() {
+  const response = await axios.get("/api/products/export/", {
+    params: getFilterParams(),
+    responseType: "blob",
+  });
+
+  const url = window.URL.createObjectURL(new Blob([response.data]));
+  const link = document.createElement("a");
+  link.href = url;
+  link.setAttribute("download", "products.xlsx");
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(url);
+}
+
 async function fetchProductTypes() {
   const r = await axios.get("/api/product-types/");
   productTypes.value = r.data;
@@ -274,6 +290,11 @@ onBeforeMount(async () => {
         <div class="col-auto">
           <button type="button" class="btn btn-outline-secondary" @click="resetFilters">
             Сбросить
+          </button>
+        </div>
+        <div class="col-auto">
+          <button type="button" class="btn btn-success" @click="exportToExcel">
+            <i class="bi bi-file-earmark-excel"></i> Экспорт в Excel
           </button>
         </div>
       </div>
