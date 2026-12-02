@@ -28,7 +28,8 @@ from marketplace.api import (
     ProductsViewset,
     ProductTypesViewset,
     ProductImagesViewset,
-    UsersViewset
+    UsersViewset,
+    ProfileViewSet
 )
 
 router = DefaultRouter()
@@ -39,6 +40,7 @@ router.register("orders", OrdersViewset, basename="orders")
 router.register("order-items", OrderItemsViewset, basename="order-items")
 router.register("product-images", ProductImagesViewset, basename="product-images")
 router.register("users", UsersViewset, basename="users")
+router.register("profile", ProfileViewSet, basename="profile")
 
 urlpatterns = [
     path('', ShowProductsView.as_view(), name='product_list'),

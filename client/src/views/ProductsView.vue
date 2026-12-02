@@ -2,6 +2,8 @@
 import { computed, ref, onBeforeMount, watch } from 'vue';
 import axios from 'axios';
 import _ from 'lodash';
+import { storeToRefs } from 'pinia';
+import useProfileStore from '@/stores/profileStore';
 
 const products = ref([]);
 const productTypes = ref([]);
@@ -16,6 +18,8 @@ const activeProductForAlbum = ref(null);
 const albumFileRef = ref();
 const users = ref([]);
 const stats = ref({});
+const profileStore = useProfileStore();
+const { userId, isSuperuser } = storeToRefs(profileStore);
 const filters = ref({
   name: '',
   quantity: '',
@@ -308,6 +312,7 @@ onBeforeMount(async () => {
             </span>
           </button>
           <button
+            v-if="isSuperuser || item.user === userId"
             class="btn btn-success"
             @click="onProductEditClick(item)"
             data-bs-toggle="modal"
@@ -315,7 +320,7 @@ onBeforeMount(async () => {
           >
             <i class="bi bi-pen-fill"></i>
           </button>
-          <button class="btn btn-danger" @click="onRemoveClick(item)">
+          <button v-if="isSuperuser || item.user === userId" class="btn btn-danger" @click="onRemoveClick(item)">
             <i class="bi bi-x"></i>
           </button>
         </div>

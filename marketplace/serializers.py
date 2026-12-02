@@ -38,7 +38,13 @@ class CustomerSerializer(serializers.ModelSerializer):
 class OrderSerializer(serializers.ModelSerializer):
     class Meta:
         model = Order
-        fields = "__all__"
+        fields = ["id", "customer", "address", "user"]
+        read_only_fields = ["user"]
+
+    def create(self, validated_data):
+        if 'request' in self.context and self.context['request'].user.is_authenticated:
+            validated_data['user'] = self.context['request'].user
+        return super().create(validated_data)
 
 
 class OrderItemSerializer(serializers.ModelSerializer):

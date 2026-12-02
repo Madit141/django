@@ -1,4 +1,16 @@
 <script setup>
+import useProfileStore from "@/stores/profileStore";
+import { storeToRefs } from "pinia";
+import { useRouter } from "vue-router";
+
+const profileStore = useProfileStore();
+const router = useRouter();
+const { isAuthenticated, userName } = storeToRefs(profileStore);
+
+async function onLogoutButtonClick() {
+  await profileStore.logout();
+  router.push("/login");
+}
 </script>
 
 <template>
@@ -17,26 +29,28 @@
         >
           <span class="navbar-toggler-icon"></span>
         </button>
-        <div class="collapse navbar-collapse" id="navbarNav">
+        <div class="collapse navbar-collapse justify-content-between" id="navbarNav">
           <ul class="navbar-nav">
-            <li class="nav-item">
-              <router-link class="nav-link" to="/">Товары</router-link>
+            <template v-if="isAuthenticated">
+              <li class="nav-item">
+                <router-link class="nav-link" to="/">Товары</router-link>
+              </li>
+              <li class="nav-item">
+                <router-link class="nav-link" to="/product-types">Типы товаров</router-link>
+              </li>
+              <li class="nav-item">
+                <router-link class="nav-link" to="/customers">Покупатели</router-link>
+              </li>
+              <li class="nav-item">
+                <router-link class="nav-link" to="/orders">Заказы</router-link>
+              </li>
+              <li class="nav-item">
+                <router-link class="nav-link" to="/order-items">Позиции заказов</router-link>
+              </li>
+            </template>
+            <li class="nav-item" v-if="!isAuthenticated">
+              <router-link class="nav-link" to="/login">Вход</router-link>
             </li>
-            <li class="nav-item">
-              <router-link class="nav-link" to="/product-types">Типы товаров</router-link>
-            </li>
-            <li class="nav-item">
-              <router-link class="nav-link" to="/customers">Покупатели</router-link>
-            </li>
-            <li class="nav-item">
-              <router-link class="nav-link" to="/orders">Заказы</router-link>
-            </li>
-            <li class="nav-item">
-              <router-link class="nav-link" to="/order-items">Позиции заказов</router-link>
-            </li>
-          </ul>
-
-          <ul class="navbar-nav">
             <li class="nav-item dropdown">
               <a
                 class="nav-link dropdown-toggle"
@@ -52,6 +66,13 @@
               </ul>
             </li>
           </ul>
+
+          <div class="d-flex align-items-center gap-2" v-if="isAuthenticated">
+            <span>Авторизован: <strong>{{ userName }}</strong></span>
+            <button class="btn btn-outline-danger btn-sm" @click="onLogoutButtonClick">
+              Выйти
+            </button>
+          </div>
         </div>
       </div>
     </nav>

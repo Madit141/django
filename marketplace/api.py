@@ -1,10 +1,12 @@
 from rest_framework.viewsets import GenericViewSet
 from rest_framework import mixins
 from django.contrib.auth.models import User
-from django.db.models import Avg, Count, Max, Min
+from django.db.models import Avg, Count, Max, Min, Q
 from rest_framework import mixins, serializers
 from rest_framework.decorators import action 
 from rest_framework.response import Response
+from django.contrib.auth import authenticate, login as django_login, logout as django_logout
+from rest_framework.permissions import IsAuthenticated, BasePermission, SAFE_METHODS
 
 from marketplace.models import Product, ProductType, Customer, Order, OrderItem, ProductImage
 from marketplace.serializers import (
@@ -18,6 +20,13 @@ from marketplace.serializers import (
 )
 
 
+class IsOwnerOrAdminOrReadOnly(BasePermission):
+    def has_object_permission(self, request, view, obj):
+        if request.method in SAFE_METHODS:
+            return True
+        return request.user.is_superuser or obj.user == request.user
+    
+
 class ProductsViewset(
     mixins.CreateModelMixin,
     mixins.RetrieveModelMixin,
@@ -28,6 +37,7 @@ class ProductsViewset(
 ):
     queryset = Product.objects.all()
     serializer_class = ProductSerializer
+    permission_classes = [IsAuthenticated, IsOwnerOrAdminOrReadOnly]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -84,6 +94,7 @@ class ProductTypesViewset(
 ):
     queryset = ProductType.objects.all()
     serializer_class = ProductTypeSerializer
+    permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -122,6 +133,7 @@ class CustomersViewset(
 ):
     queryset = Customer.objects.all()
     serializer_class = CustomerSerializer
+    permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -168,9 +180,15 @@ class OrdersViewset(
 ):
     queryset = Order.objects.all()
     serializer_class = OrderSerializer
+    permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
         qs = super().get_queryset()
+
+        if not self.request.user.is_superuser:
+            qs = qs.filter(
+                Q(user=self.request.user) | Q(orderitem__product__user=self.request.user)
+            ).distinct()
 
         address = self.request.query_params.get("address")
         if address:
@@ -210,9 +228,15 @@ class OrderItemsViewset(
 ):
     queryset = OrderItem.objects.all()
     serializer_class = OrderItemSerializer
+    permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
         qs = super().get_queryset()
+
+        if not self.request.user.is_superuser:
+            qs = qs.filter(
+                Q(product__user=self.request.user) | Q(order__user=self.request.user)
+            ).distinct()
 
         order = self.request.query_params.get("order")
         if order:
@@ -257,6 +281,7 @@ class ProductImagesViewset(
 ):
     queryset = ProductImage.objects.all()
     serializer_class = ProductImageSerializer
+    permission_classes = [IsAuthenticated]
 
 
 class UsersViewset(
@@ -265,8 +290,52 @@ class UsersViewset(
 ):
     queryset = User.objects.all()
     serializer_class = UserSerializer
+    permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
         if self.request.user.is_superuser:
             return super().get_queryset()
         return User.objects.none()
+
+
+class ProfileViewSet(GenericViewSet):
+    queryset = User.objects.all()
+
+    @action(detail=False, url_path="me", methods=["GET"])
+    def get_me(self, request, *args, **kwargs):
+        data = {
+            "is_authenticated": self.request.user.is_authenticated,
+        }
+
+        if self.request.user.is_authenticated:
+            data.update({
+                "username": self.request.user.username,
+                "id": self.request.user.id,
+                "is_superuser": self.request.user.is_superuser,
+                "role": self.request.user.profile.role if hasattr(self.request.user, "profile") else None,
+            })
+
+        return Response(data=data)
+
+    @action(detail=False, url_path="logout", methods=["POST"])
+    def logout(self, *args, **kwargs):
+        django_logout(self.request)
+        return Response()
+
+    @action(detail=False, url_path="login", methods=["POST"])
+    def login(self, *args, **kwargs):
+        username = self.request.data.get("username")
+        password = self.request.data.get("password")
+
+        success = False
+        status_code = 403
+
+        user = authenticate(username=username, password=password)
+        if user:
+            success = True
+            status_code = 200
+            django_login(self.request, user)
+
+        return Response({
+            "success": success
+        }, status=status_code)

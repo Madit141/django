@@ -26,7 +26,7 @@ class CustomerAdmin(admin.ModelAdmin):
 
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
-    list_display = ["id", "customer", "address"]
+    list_display = ["id", "customer", "address", "user"]
 
 
 @admin.register(OrderItem)
