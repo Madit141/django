@@ -1,3 +1,6 @@
+import time
+import pyotp
+
 from rest_framework.viewsets import GenericViewSet
 from rest_framework import mixins
 from django.contrib.auth.models import User
@@ -9,8 +12,9 @@ from django.contrib.auth import authenticate, login as django_login, logout as d
 from rest_framework.permissions import IsAuthenticated, BasePermission, SAFE_METHODS
 from django.http import HttpResponse
 from openpyxl import Workbook
+from marketplace.permissions import TOTPRequiredForEdit
 
-from marketplace.models import Product, ProductType, Customer, Order, OrderItem, ProductImage
+from marketplace.models import Product, ProductType, Customer, Order, OrderItem, ProductImage, Profile
 from marketplace.serializers import (
     CustomerSerializer,
     OrderItemSerializer,
@@ -21,6 +25,7 @@ from marketplace.serializers import (
     UserSerializer,
 )
 
+TOTP_LIFETIME_SECONDS = 300
 
 class IsOwnerOrAdminOrReadOnly(BasePermission):
     def has_object_permission(self, request, view, obj):
@@ -39,7 +44,7 @@ class ProductsViewset(
 ):
     queryset = Product.objects.all()
     serializer_class = ProductSerializer
-    permission_classes = [IsAuthenticated, IsOwnerOrAdminOrReadOnly]
+    permission_classes = [IsAuthenticated, IsOwnerOrAdminOrReadOnly, TOTPRequiredForEdit]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -121,7 +126,7 @@ class ProductTypesViewset(
 ):
     queryset = ProductType.objects.all()
     serializer_class = ProductTypeSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, TOTPRequiredForEdit]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -160,7 +165,7 @@ class CustomersViewset(
 ):
     queryset = Customer.objects.all()
     serializer_class = CustomerSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, TOTPRequiredForEdit]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -207,7 +212,7 @@ class OrdersViewset(
 ):
     queryset = Order.objects.all()
     serializer_class = OrderSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, TOTPRequiredForEdit]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -255,7 +260,7 @@ class OrderItemsViewset(
 ):
     queryset = OrderItem.objects.all()
     serializer_class = OrderItemSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, TOTPRequiredForEdit]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -308,7 +313,7 @@ class ProductImagesViewset(
 ):
     queryset = ProductImage.objects.all()
     serializer_class = ProductImageSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, TOTPRequiredForEdit]
 
 
 class UsersViewset(
@@ -366,3 +371,97 @@ class ProfileViewSet(GenericViewSet):
         return Response({
             "success": success
         }, status=status_code)
+
+
+class ProfileViewSet(GenericViewSet):
+    queryset = User.objects.all()
+
+    class OTPSerializer(serializers.Serializer):
+        key = serializers.CharField()
+
+    @action(detail=False, url_path="me", methods=["GET"])
+    def get_me(self, request, *args, **kwargs):
+        data = {
+            "is_authenticated": self.request.user.is_authenticated,
+        }
+
+        if self.request.user.is_authenticated:
+            activated = self.request.session.get("totp_activated", False)
+            timeout = self.request.session.get("totp_timeout", 0)
+            remaining = max(0, int(timeout - time.time())) if activated else 0
+            if remaining == 0:
+                activated = False
+
+            data.update({
+                "username": self.request.user.username,
+                "id": self.request.user.id,
+                "is_superuser": self.request.user.is_superuser,
+                "role": self.request.user.profile.role if hasattr(self.request.user, "profile") else None,
+                "totp_activated": activated,
+                "totp_remaining": remaining,
+            })
+
+        return Response(data=data)
+
+    @action(detail=False, url_path="logout", methods=["POST"])
+    def logout(self, *args, **kwargs):
+        django_logout(self.request)
+        return Response()
+
+    @action(detail=False, url_path="login", methods=["POST"])
+    def login(self, *args, **kwargs):
+        username = self.request.data.get("username")
+        password = self.request.data.get("password")
+
+        success = False
+        status_code = 403
+
+        user = authenticate(username=username, password=password)
+        if user:
+            success = True
+            status_code = 200
+            django_login(self.request, user)
+
+        return Response({
+            "success": success
+        }, status=status_code)
+
+    @action(detail=False, url_path="refresh-totp", methods=["POST"], permission_classes=[IsAuthenticated])
+    def refresh_totp(self, request, *args, **kwargs):
+        secret = pyotp.random_base32()
+        profile, _ = Profile.objects.get_or_create(user=request.user)
+        profile.otp_key = secret
+        profile.save()
+
+        request.session["totp_activated"] = False
+        request.session["totp_timeout"] = 0
+
+        totp = pyotp.TOTP(secret)
+        url = totp.provisioning_uri(
+            name=request.user.username,
+            issuer_name="Маркетплейс",
+        )
+        return Response({"url": url})
+
+    @action(detail=False, url_path="validate-totp", methods=["POST"], permission_classes=[IsAuthenticated])
+    def validate_totp(self, request, *args, **kwargs):
+        serializer = self.OTPSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        profile, _ = Profile.objects.get_or_create(user=request.user)
+        if not profile.otp_key:
+            return Response({"status": "restricted", "detail": "Сначала сгенерируйте QR-код"}, status=403)
+
+        key = serializer.validated_data["key"].replace(" ", "")
+        totp = pyotp.TOTP(profile.otp_key)
+
+        if totp.verify(key, valid_window=1): 
+            request.session["totp_activated"] = True
+            request.session["totp_timeout"] = time.time() + TOTP_LIFETIME_SECONDS
+            return Response({
+                "status": "ok",
+                "expires_in": TOTP_LIFETIME_SECONDS,
+            })
+
+        request.session["totp_activated"] = False
+        return Response({"status": "restricted"}, status=403)

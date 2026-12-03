@@ -72,6 +72,7 @@ class Profile(models.Model):
 
     user = models.OneToOneField("auth.User", on_delete=models.CASCADE)
     role = models.IntegerField(choices=Role, default=Role.UNDEFINED)
+    otp_key = models.TextField("OTP ключ", null=True, blank=True)
 
     class Meta:
         verbose_name = "Профиль"

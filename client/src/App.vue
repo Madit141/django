@@ -47,6 +47,9 @@ async function onLogoutButtonClick() {
               <li class="nav-item">
                 <router-link class="nav-link" to="/order-items">Позиции заказов</router-link>
               </li>
+              <li class="nav-item">
+                <router-link class="nav-link" to="/totp">2FA</router-link>
+              </li>
             </template>
             <li class="nav-item" v-if="!isAuthenticated">
               <router-link class="nav-link" to="/login">Вход</router-link>

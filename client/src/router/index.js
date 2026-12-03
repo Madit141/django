@@ -5,6 +5,7 @@ import CustomersView from '../views/CustomersView.vue';
 import OrdersView from '../views/OrdersView.vue';
 import OrderItemsView from '../views/OrderItemsView.vue';
 import LoginView from '../views/LoginView.vue';
+import TotpView from '../views/TotpView.vue';
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -38,6 +39,11 @@ const router = createRouter({
       path: "/login",
       name: "LoginView",
       component: LoginView,
+    },
+    {
+      path: "/totp",
+      name: "TotpView",
+      component: TotpView,
     },
   ],
 })
