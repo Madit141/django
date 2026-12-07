@@ -68,6 +68,7 @@ async function onOrderItemAdd() {
   await axios.post("/api/order-items/", {
     ...itemToAdd.value,
   });
+  itemToAdd.value = {};
   await fetchOrderItems();
 }
 
@@ -102,7 +103,7 @@ onBeforeMount(async () => {
           <div class="col">
             <div class="form-floating">
               <select class="form-select" v-model="itemToAdd.order" required>
-                <option :value="o.id" v-for="o in orders">
+                <option :value="o.id" v-for="o in orders" :key="o.id">
                   Заказ #{{ o.id }} ({{ o.address }})
                 </option>
               </select>
@@ -112,7 +113,7 @@ onBeforeMount(async () => {
           <div class="col">
             <div class="form-floating">
               <select class="form-select" v-model="itemToAdd.product" required>
-                <option :value="p.id" v-for="p in products">
+                <option :value="p.id" v-for="p in products" :key="p.id">
                   {{ p.name }}
                 </option>
               </select>
@@ -174,7 +175,7 @@ onBeforeMount(async () => {
       </div>
 
       <div>
-        <div v-for="item in orderItems" class="order-pos-item">
+        <div v-for="item in orderItems" :key="item.id" class="order-pos-item">
           <div>{{ productsById[item.product]?.name }}</div>
           <div>Кол-во: {{ item.count }}</div>
           <div>Заказ #{{ item.order }} ({{ ordersById[item.order]?.address }})</div>
@@ -205,7 +206,7 @@ onBeforeMount(async () => {
               <div class="col-12">
                 <div class="form-floating">
                   <select class="form-select" v-model="itemToEdit.order">
-                    <option :value="o.id" v-for="o in orders">
+                    <option :value="o.id" v-for="o in orders" :key="o.id">
                       Заказ #{{ o.id }} ({{ o.address }})
                     </option>
                   </select>
@@ -215,7 +216,7 @@ onBeforeMount(async () => {
               <div class="col-6">
                 <div class="form-floating">
                   <select class="form-select" v-model="itemToEdit.product">
-                    <option :value="p.id" v-for="p in products">
+                    <option :value="p.id" v-for="p in products" :key="p.id">
                       {{ p.name }}
                     </option>
                   </select>

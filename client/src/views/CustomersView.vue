@@ -201,7 +201,7 @@ onBeforeMount(async () => {
       </div>
 
       <div>
-        <div v-for="item in customers" class="customer-item">
+        <div v-for="item in customers" :key="item.id" class="customer-item">
           <div>{{ item.first_name }} {{ item.last_name }}</div>
           <div>{{ item.phone }}</div>
           <div v-show="item.photo">

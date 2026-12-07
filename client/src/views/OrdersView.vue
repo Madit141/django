@@ -57,6 +57,7 @@ async function onOrderAdd() {
   await axios.post("/api/orders/", {
     ...orderToAdd.value,
   });
+  orderToAdd.value = {};
   await fetchOrders();
 }
 
@@ -96,7 +97,7 @@ onBeforeMount(async () => {
           <div class="col-auto">
             <div class="form-floating">
               <select class="form-select" v-model="orderToAdd.customer" required>
-                <option :value="c.id" v-for="c in customers">
+                <option :value="c.id" v-for="c in customers" :key="c.id">
                   {{ c.first_name }} {{ c.last_name }}
                 </option>
               </select>
@@ -141,7 +142,7 @@ onBeforeMount(async () => {
       </div>
 
       <div>
-        <div v-for="item in orders" class="order-item">
+        <div v-for="item in orders" :key="item.id" class="order-item">
           <div>Заказ #{{ item.id }} — {{ item.address }}</div>
           <div>
             {{ customersById[item.customer]?.first_name }}
@@ -180,7 +181,7 @@ onBeforeMount(async () => {
               <div class="col-12">
                 <div class="form-floating">
                   <select class="form-select" v-model="orderToEdit.customer">
-                    <option :value="c.id" v-for="c in customers">
+                    <option :value="c.id" v-for="c in customers" :key="c.id">
                       {{ c.first_name }} {{ c.last_name }}
                     </option>
                   </select>

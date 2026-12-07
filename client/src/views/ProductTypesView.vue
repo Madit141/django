@@ -44,6 +44,7 @@ async function onTypeAdd() {
   await axios.post("/api/product-types/", {
     ...typeToAdd.value,
   });
+  typeToAdd.value = {};
   await fetchProductTypes();
 }
 
@@ -111,7 +112,7 @@ onBeforeMount(async () => {
       </div>
 
       <div>
-        <div v-for="item in productTypes" class="type-item">
+        <div v-for="item in productTypes" :key="item.id" class="type-item">
           <div>{{ item.name }}</div>
           <button
             class="btn btn-success"

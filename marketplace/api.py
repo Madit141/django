@@ -2,7 +2,6 @@ import time
 import pyotp
 
 from rest_framework.viewsets import GenericViewSet
-from rest_framework import mixins
 from django.contrib.auth.models import User
 from django.db.models import Avg, Count, Max, Min, Q
 from rest_framework import mixins, serializers
@@ -34,6 +33,22 @@ class IsOwnerOrAdminOrReadOnly(BasePermission):
         return request.user.is_superuser or obj.user == request.user
     
 
+class IsProductOwnerOrAdminOrReadOnly(BasePermission):
+    def has_permission(self, request, view):
+        if request.method in SAFE_METHODS or request.user.is_superuser:
+            return True
+        if request.method == "POST":
+            product_id = request.data.get("product")
+            if product_id:
+                return Product.objects.filter(id=product_id, user=request.user).exists()
+        return True
+
+    def has_object_permission(self, request, view, obj):
+        if request.method in SAFE_METHODS:
+            return True
+        return request.user.is_superuser or obj.product.user == request.user
+
+    
 class ProductsViewset(
     mixins.CreateModelMixin,
     mixins.RetrieveModelMixin,
@@ -49,15 +64,10 @@ class ProductsViewset(
     def get_queryset(self):
         qs = super().get_queryset()
 
-        if not self.request.user.is_authenticated:
-            return qs.none()
-
         if self.request.user.is_superuser:
             user_filter = self.request.query_params.get("user")
             if user_filter:
                 qs = qs.filter(user=user_filter)
-        else:
-            qs = qs.filter(user=self.request.user)
 
         name = self.request.query_params.get("name")
         if name:
@@ -313,7 +323,7 @@ class ProductImagesViewset(
 ):
     queryset = ProductImage.objects.all()
     serializer_class = ProductImageSerializer
-    permission_classes = [IsAuthenticated, TOTPRequiredForEdit]
+    permission_classes = [IsAuthenticated, TOTPRequiredForEdit, IsProductOwnerOrAdminOrReadOnly]
 
 
 class UsersViewset(
@@ -328,49 +338,6 @@ class UsersViewset(
         if self.request.user.is_superuser:
             return super().get_queryset()
         return User.objects.none()
-
-
-class ProfileViewSet(GenericViewSet):
-    queryset = User.objects.all()
-
-    @action(detail=False, url_path="me", methods=["GET"])
-    def get_me(self, request, *args, **kwargs):
-        data = {
-            "is_authenticated": self.request.user.is_authenticated,
-        }
-
-        if self.request.user.is_authenticated:
-            data.update({
-                "username": self.request.user.username,
-                "id": self.request.user.id,
-                "is_superuser": self.request.user.is_superuser,
-                "role": self.request.user.profile.role if hasattr(self.request.user, "profile") else None,
-            })
-
-        return Response(data=data)
-
-    @action(detail=False, url_path="logout", methods=["POST"])
-    def logout(self, *args, **kwargs):
-        django_logout(self.request)
-        return Response()
-
-    @action(detail=False, url_path="login", methods=["POST"])
-    def login(self, *args, **kwargs):
-        username = self.request.data.get("username")
-        password = self.request.data.get("password")
-
-        success = False
-        status_code = 403
-
-        user = authenticate(username=username, password=password)
-        if user:
-            success = True
-            status_code = 200
-            django_login(self.request, user)
-
-        return Response({
-            "success": success
-        }, status=status_code)
 
 
 class ProfileViewSet(GenericViewSet):

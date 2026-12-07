@@ -16,7 +16,11 @@ axios.defaults.headers.common['X-CSRFToken'] = Cookies.get('csrftoken')
 axios.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 403 && error.response?.data?.detail) {
+    if (
+      error.response?.status === 403 &&
+      error.response?.data?.detail &&
+      error.config?.method !== 'get'
+    ) {
       alert(error.response.data.detail)
     }
     return Promise.reject(error)

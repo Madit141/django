@@ -228,7 +228,7 @@ onBeforeMount(async () => {
           <div class="col-auto">
             <div class="form-floating">
               <select class="form-select" v-model="productToAdd.category" required>
-                <option :value="t.id" v-for="t in productTypes">
+                <option :value="t.id" v-for="t in productTypes" :key="t.id">
                   {{ t.name }}
                 </option>
               </select>
@@ -305,7 +305,7 @@ onBeforeMount(async () => {
         <div><strong>Мин. кол-во:</strong> {{ stats.min ?? 0 }}</div>
       </div>
       <div>
-        <div v-for="item in products" class="product-item">
+        <div v-for="item in products" :key="item.id" class="product-item">
           <div>{{ item.name }}</div>
           <div>Кол-во: {{ item.quantity }}</div>
           <div>{{ productTypesById[item.category]?.name }}</div>
@@ -372,7 +372,7 @@ onBeforeMount(async () => {
               <div class="col-6">
                 <div class="form-floating">
                   <select class="form-select" v-model="productToEdit.category">
-                    <option :value="t.id" v-for="t in productTypes">
+                    <option :value="t.id" v-for="t in productTypes" :key="t.id">
                       {{ t.name }}
                     </option>
                   </select>
@@ -446,7 +446,7 @@ onBeforeMount(async () => {
                     style="max-height: 400px; object-fit: contain;"
                     alt=""
                   />
-                  <div class="mt-2">
+                  <div class="mt-2" v-if="isSuperuser || activeProductForAlbum.user === userId">
                     <button class="btn btn-sm btn-outline-danger" @click="onDeleteAlbumPhoto(img.id)">
                       <i class="bi bi-trash"></i> Удалить фото
                     </button>
@@ -463,19 +463,21 @@ onBeforeMount(async () => {
               </button>
             </div>
 
-            <hr />
+            <template v-if="isSuperuser || activeProductForAlbum.user === userId">
+              <hr />
 
-            <div class="row g-2 align-items-center">
-              <div class="col">
-                <label class="form-label mb-1">Добавить фото в альбом:</label>
-                <input class="form-control" type="file" ref="albumFileRef" />
+              <div class="row g-2 align-items-center">
+                <div class="col">
+                  <label class="form-label mb-1">Добавить фото в альбом:</label>
+                  <input class="form-control" type="file" ref="albumFileRef" />
+                </div>
+                <div class="col-auto align-self-end">
+                  <button class="btn btn-primary" @click="onAddAlbumPhoto">
+                    <i class="bi bi-upload"></i> Загрузить
+                  </button>
+                </div>
               </div>
-              <div class="col-auto align-self-end">
-                <button class="btn btn-primary" @click="onAddAlbumPhoto">
-                  <i class="bi bi-upload"></i> Загрузить
-                </button>
-              </div>
-            </div>
+            </template>
 
           </div>
           <div class="modal-footer">
