@@ -1,6 +1,8 @@
 import time
 import pyotp
+import io
 
+from django.http import FileResponse
 from rest_framework.viewsets import GenericViewSet
 from django.contrib.auth.models import User
 from django.db.models import Avg, Count, Max, Min, Q
@@ -9,7 +11,6 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.contrib.auth import authenticate, login as django_login, logout as django_logout
 from rest_framework.permissions import IsAuthenticated, BasePermission, SAFE_METHODS
-from django.http import HttpResponse
 from openpyxl import Workbook
 from marketplace.permissions import TOTPRequiredForEdit
 
@@ -100,8 +101,8 @@ class ProductsViewset(
         serializer = self.StatsSerializer(instance=stats)
         return Response(serializer.data)
 
-    @action(detail=False, methods=["GET"], url_path="export")
-    def export_excel(self, request, *args, **kwargs):
+    @action(detail=False, methods=["GET"], url_path="generate-excel")
+    def generate_excel(self, request, *args, **kwargs):
         wb = Workbook()
         ws = wb.active
         ws.title = "Товары"
@@ -118,12 +119,15 @@ class ProductsViewset(
                 p.user.username if p.user else "",
             ])
 
-        response = HttpResponse(
-            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        buffer = io.BytesIO()
+        wb.save(buffer)
+        buffer.seek(0)
+
+        return FileResponse(
+            buffer,
+            as_attachment=True,
+            filename="Выгрузка.xlsx",
         )
-        response["Content-Disposition"] = 'attachment; filename="products.xlsx"'
-        wb.save(response)
-        return response
 
 
 class ProductTypesViewset(

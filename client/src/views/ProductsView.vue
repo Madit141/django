@@ -62,21 +62,12 @@ function resetFilters() {
   filters.value = { name: '', quantity: '', category: '', user: '' };
 }
 
-async function exportToExcel() {
-  const response = await axios.get("/api/products/export/", {
-    params: getFilterParams(),
-    responseType: "blob",
-  });
-
-  const url = window.URL.createObjectURL(new Blob([response.data]));
-  const link = document.createElement("a");
-  link.href = url;
-  link.setAttribute("download", "products.xlsx");
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.URL.revokeObjectURL(url);
-}
+const excelExportUrl = computed(() => {
+  const params = new URLSearchParams(getFilterParams()).toString();
+  return params
+    ? `/api/products/generate-excel/?${params}`
+    : "/api/products/generate-excel/";
+});
 
 async function fetchProductTypes() {
   const r = await axios.get("/api/product-types/");
@@ -293,9 +284,9 @@ onBeforeMount(async () => {
           </button>
         </div>
         <div class="col-auto">
-          <button type="button" class="btn btn-success" @click="exportToExcel">
-            <i class="bi bi-file-earmark-excel"></i> Экспорт в Excel
-          </button>
+          <a :href="excelExportUrl" class="btn btn-success">
+            <i class="bi bi-file-earmark-excel"></i> Скачать excel
+          </a>
         </div>
       </div>
       <div class="alert alert-light border my-2 d-flex gap-4">
